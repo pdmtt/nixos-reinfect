@@ -7,6 +7,10 @@ autodetectProvider() {
   if [ -e /etc/hetzner-build ]; then
     PROVIDER="hetznercloud"
   fi
+
+  if [ -e /etc/cloud/cloud.cfg.d/99-linode.cfg ]; then
+    PROVIDER="linode"
+  fi
 }
 
 makeConf() {
@@ -279,6 +283,11 @@ prepareEnv() {
   else
     bootFs=/boot
     for grubdev in /dev/vda /dev/sda /dev/xvda /dev/nvme0n1 ; do [[ -e $grubdev ]] && break; done
+  fi
+
+  # Linode disks have no partition table; Linode's GRUB 2 profile reads grub.cfg itself
+  if [[ "$PROVIDER" == "linode" ]]; then
+    grubdev="nodev"
   fi
 
   # Retrieve root fs block device

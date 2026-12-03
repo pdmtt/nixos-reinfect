@@ -99,3 +99,38 @@ runcmd:
 Hetzner cloud works out of the box.
 When creating a server, provide the abovementioned command as "Cloud config".
 
+### Akamai Cloud (Linode)
+
+Linode is not covered by the CI test matrix yet. The same change was tested by hand with upstream nixos-infect on Debian 12 and 13 and Ubuntu 22.04 and 24.04
+(2026-06-07, with `nixos-25.11`).
+
+The script detects Linode from `/etc/cloud/cloud.cfg.d/99-linode.cfg` and sets the GRUB device to `nodev`,
+because Linode disks have no partition table. Set the Linode configuration profile's kernel to "GRUB 2".
+
+Linode's Lish console needs a serial console in the kernel and bootloader configuration.
+Pass the following cloud-config as the Linode's "User Data":
+
+```yaml
+#cloud-config
+hostname: nixos
+package_update: true
+package_upgrade: false
+packages:
+  - ca-certificates
+  - curl
+write_files:
+  - path: /etc/nixos/host.nix
+    permissions: "0644"
+    content: |
+      { modulesPath, ... }:
+      {
+        boot.kernelParams = [ "console=ttyS0,19200n8" ];
+        boot.loader.grub.extraConfig = ''
+          serial --speed=19200 --unit=0 --word=8 --parity=no --stop=1;
+          terminal_input serial;
+          terminal_output serial
+        '';
+      }
+runcmd:
+  - curl https://raw.githubusercontent.com/pdmtt/nixos-reinfect/master/nixos-infect.sh | PROVIDER=linode NIXOS_IMPORT=./host.nix NIX_CHANNEL=nixos-25.11 bash -x 2>&1 | tee /tmp/infect.log
+```
